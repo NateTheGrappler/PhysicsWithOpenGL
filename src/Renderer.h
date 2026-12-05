@@ -13,7 +13,7 @@
 #include FT_FREETYPE_H
 
 #include <vector>
-#include <glm\detail\type_vec.hpp>
+#include <glm/detail/type_vec.hpp>
 #include <map>
 
 

@@ -1,110 +1,92 @@
-##### Physics Simulations With OpenGL:
+# Physics simulations in C++ and OpenGL
+
+Physics With OpenGL is a small engine written in C++ on top of raw OpenGL, built to simulate real physical phenomena one scene at a time. The first two simulations are black holes: a 2D scene where you fire beams of light and watch them bend or get swallowed, and a 3D scene that ray-marches every pixel to render gravitational lensing around a black hole with an accretion disk. While this project has not been touched in a long time, if I do ever find the time I do plan on targeting other projects like water physics or solar system physics.
+
+## Table of Contents
+- [The Simulations](#the-simulations)
+- [How the Physics Works](#how-the-physics-works)
+- [Engine Architecture](#engine-architecture)
+- [Controls](#controls)
+- [Building From Source](#building-from-source)
+- [Roadmap](#roadmap)
+
+## The Simulations
+
+### 2D black holes
+
+
+- Fire light in three ways: a sheet of parallel rays from any edge, a circular burst from a point, or a single ray you aim by dragging
+- Pick real black holes from a preset list (Messier 87, Sagittarius A*, TON 618, Cygnus X-1, Gaia BH1). Each one's Schwarzschild radius is computed from its actual mass with r<sub>s</sub> = 2GM/c²
+- Place several black holes at once and watch rays weave between them
+- Tune the speed of light and gravitational strength live from an ImGui panel
+- Every ray leaves a glowing trail so you can see its full path
+
+### 3D black hole
+
+
+
+- A full-screen ray-marching shader traces a ray for every pixel, bending each one toward the black hole before sampling a starfield, which produces real-time gravitational lensing
+- An accretion disk rendered around the event horizon
+- A background of 2,000 stars distributed evenly over a sphere
+- A warped spacetime grid that visualizes the gravity well
+- A free-flying 3D camera, switchable with a static view
+
+## How the Physics Works
+
+**Polar mode (2D, one black hole).** Each ray carries its position in polar coordinates around the black hole, (r, φ), plus how fast each is changing. Every frame, the engine evaluates a simplified form of the equations for how light moves in Schwarzschild spacetime, and advances the ray with a **4th-order Runge–Kutta (RK4)** integrator. RK4 samples the motion at four points across each step and takes a weighted average, so rays stay accurate on tight orbits near the photon sphere, where a simple Euler step would drift badly.
+
+**Cartesian mode (2D, any number of black holes).** Polar coordinates only work around a single center, so for multiple black holes each ray instead gets an acceleration summed from every black hole, also integrated with RK4. After each step the velocity is renormalized, because light always moves at c; only its direction changes. This mode is a visual approximation rather than exact general relativity.
+
+**3D lensing.** The fragment shader starts a ray at the camera for each pixel and marches it forward up to 128 steps. Each step nudges the ray's direction toward the black hole, more strongly the closer it gets, using **adaptive step sizes**: large steps in empty space, small steps near the event horizon where accuracy matters. Rays that fall inside the horizon return black; everything else samples the starfield cubemap in its final, bent direction. This is also an approximation tuned to look right, not a full geodesic solver.
+
+## Engine Architecture
+
+**Engine.** Owns the window, the main loop, the renderer and the asset manager, plus a map of named scenes it can create, switch between and delete.
+
+**Scenes.** Each simulation is a scene deriving from an abstract `Scene` class that receives the engine in its constructor. A scene runs its own physics, decides what to draw, owns its camera, and handles its own input.
+
+**Renderer.** Created once by the engine, because it holds all the GPU-side data: shader programs, plus vertex and index buffers for every shape (rects, cubes, spheres, triangles). Scenes call it with a position, color, rotation and texture, and it sets the uniforms, picks the shader and issues the draw.
+
+**Camera.** An abstract base with two implementations: a free-flying 3D camera and a fixed 2D orthographic one. Each updates the renderer's view and projection matrices, and a scene can switch between them.
+
+**Assets.** A map from names to textures. Textures load per scene, but once loaded they're kept, so other scenes reuse them without reloading.
+
+**Actions.** GLFW reports keys as integers. Each scene keeps its own map from key codes to action names, so the same key can mean different things in different scenes. The engine catches every key event, asks the current scene whether it has an action registered for that key, and if so sends it the action name along with whether the key was pressed or released.
+
+## Controls
+
+| Key | Action |
+|---|---|
+| `←` / `→` | Rotate the menu carousel |
+| `Enter` | Open the selected simulation / return to the menu |
+| `C` | Switch camera |
+| `P` | Pause (3D) |
+| Mouse | Fire rays, using the mode picked in the panel (2D) |
+
+## Building From Source
+
+Windows only for now:
+
+1. Clone the repository
+2. Open `Physics_With_OpenGL.sln` in Visual Studio
+3. Build and run
+
+<!-- TODO: CMake support so it builds on Linux and macOS too -->
+
+**Dependencies** (included in the repo): OpenGL, GLFW, GLAD, GLM, stb_image, FreeType, Dear ImGui 1.92.6
+
+## Roadmap
+
+- [x] 2D black holes
+- [x] 3D black hole
+- [ ] 2D and 3D gravity and solar systems
+- [ ] Cloth and rope physics
+- [ ] Sand and granular materials
+- [ ] Balls in a shakeable box
+- [ ] Pendulums and springs
+- [ ] Waves
+- [ ] Fluid simulation
+
 ---
-
-This repository is a take on simulating real life physics phenomeons 
-using the high level graphics api known as opengl. It uses a basic
-engine structure (specified below), in order to render different scenes
-that each have their own objects and properties. Currently this project 
-does not have any implementation, but eventually I plan to include the 
-following physics simulations:
-
-1.   2d Simulation of blackholes (COMPLETED)
-2.   3d Simulation of blackholes
-3.   2d Simulation of gravity/solar system
-4.   3d Simulation of gravity/solar system
-5.   2d simulation of some sort of a cloth/rope physics
-6.   2d simulation of sand/grains, maybe make it 3d or something
-7.   3d simulation of balls inside of a box (like a cube with a ball in it that you can shake)
-8.   2d simulation of a pendulum or something of the sort
-9.   2d simulation of a spring sort of an ordeal
-10.  maybe do some fun shit with waves
-11. try out some fluid simulation maybe
-
----
-
-### Engine Architecture:
-
-**Engine Object -**
-The entire code base stems from a main engine class, this class holds different things.
-For one, is a map of scene objects in refrence to a scene name. The scenes are the things
-that focus on rendering things to the screen, handling input, etc. The game engine holds
-these scene objects and is able to create, change between, or delete them. It also holds
-the window object that is needed to display anything to the screen, and it intiates the
-while loop that renders said things. It also has a pointer to a renderer and assets object,
-which can be found below. 
-
-**Scene Objects -**
-The scene objects are the real meat of the engine. They handle the main logic of what each of
-the different simulations does. It handles the draw calls to the renderer, as well as all of
-the actual mathematic physics simulations. The scene objects inheret from a main scene object
-class, which is a virtual abstract class that takes in the engine as the needed arguement 
-in the constructor. This means that the scene can access the engine, and the engine can access
-the scene. This is generally needed because the scene has to handle input that is sent to it
-from the engine, and access certain variables for draw calls such as the window or deltatime. 
-The scene also dictates the camera's view of itself. This means that it inherently holds a 
-camera object, which more about can be seen below
-
-**Renderer -**
-The renderer object is really the main thing that brings the entire engine together. It handles
-all of the draw calls that the scene makes for it. The renderer is a shared pointer that is created
-in the init() function of the engine class. It is in the engine class and not the scene class because
-it has to load all of the needed openGL data, such as the vertex array objects, vertex buffer data,
-as well as the index buffer objects. All of which are sent over to the gpu and run in the shader programs
-which are also specified and created in the renderer class. In the constructor, each shader is created
-via the given path of the shader, and then all data for the needed shapes, such as cubes, spheres, rects
-triangles etc is created. The renderer function also holds the projection, view, and model matrix, which
-dictate the position and view of all the objects that it draws. The draw calls are given to the renderer
-via the scene, and take position, color, rotation, and texture as given arguements. The render sends all
-of this information to the shader, specifies which shader to use, and the actually draws all of the objects
-to the scene.
-
-**Camera -**
-The camera object mainly handles the view matrix, allowing for the visual effect of a 3d camera that is able
-to move and fly around. There is also a static 2d camera, that simply is created and does not move or take
-in any input. The camera class itself is also abstracted out into a base class, and then derivied into
-two class as specified before. The scene itself switches between these two class types as needed. The main
-function of the camera is, using linear algebra and matrix math, to update the inner renderer class matrices.
-It's a bit wonky given it also needs to accept input, but generally it is very simple and just specifes where
-the "camera" is in opengl.
-
-**Assets -**
-The assets manager class is also very simple. It is too a pointer that lives in the game engine class. This is
-because even though the textures are loaded per scene basis, it allows for the storage of these textures. Meaning
-they only need to be created once, and can be reused in other scenes without loading. Allowing loading per scene
-also reduces the overhead that is created whenever the engine object starts up. The assets class it's self is simply
-a map of strings (names) to pointers of texture objects which are instantiated using a filepath. The texture class 
-itself uses stb_image, a free image processing library that converts the image into data that opengl can actually use.
-By doing so, youre able to instantiate a texture object in opengl, and bind to it the data that you get from the image.
-The assets class is then able to retrive this texture class object via the given name, and pass it to the renderer which
-can pass it to the shader. Allowing for textures to be drawn onto the objects in the shader.
-
-**Actions -**
-The action system is generally kind of spread all throughout the entire codebase. The input values from the press
-of a key are simple int values in the glfw library (the library used to render the window). This means that we can set
-up a basic map for whatever key we have, as an int value, and a string to whatever action we want this key to perform.
-Such as the w key causing us to go forward. However, each scene might have different actions for the same key. meaning that
-each scene object needs to have it's own key to string map, so it lives in the abstraction of the scene class. However,
-each key can only be gotten from the window, which lives in the game engine. This means that the game engine needs to pass over
-the keycode to the scene's map, and see if it has a registered input at that keycode. If it does not, then the input does
-nothing, however, if it does, then we send the action name over to the currently loaded scene, alongside with information of
-if the key was just pressed or released. Using this information the scene class can then handle input.
-
-
-### Build Instructions:
-
-Git Clone the repo and then run via visual studio
-CMake to be added in the future
-
-### Dependencies
-- OpenGL
-- GLFW
-- GLAD
-- GLM
-- stb_image
-- imGui 1.92.6
-
-### Status
-Under Development 1 / 12 finished
-
 
 Be safe friend, don't you dare go hollow.
