@@ -14,7 +14,7 @@ Physics With OpenGL is a small engine written in C++ on top of raw OpenGL, built
 
 ### 2D black holes
 
-https://github.com/NateTheGrappler/PhysicsWithOpenGL/blob/main/assets/blackhole2Dmp4
+https://github.com/user-attachments/assets/3eaea5da-0b91-4535-b6b2-ff726fda903a
 
 - Fire light in three ways: a sheet of parallel rays from any edge, a circular burst from a point, or a single ray you aim by dragging
 - Pick real black holes from a preset list (Messier 87, Sagittarius A*, TON 618, Cygnus X-1, Gaia BH1). Each one's Schwarzschild radius is computed from its actual mass with r<sub>s</sub> = 2GM/c²
@@ -24,7 +24,7 @@ https://github.com/NateTheGrappler/PhysicsWithOpenGL/blob/main/assets/blackhole2
 
 ### 3D black hole
 
-https://github.com/NateTheGrappler/PhysicsWithOpenGL/blob/main/assets/blackhole3D.mp4
+https://github.com/user-attachments/assets/8dd2e700-d300-4752-92e0-c04b4dfa2c20
 
 - A full-screen ray-marching shader traces a ray for every pixel, bending each one toward the black hole before sampling a starfield, which produces real-time gravitational lensing
 - An accretion disk rendered around the event horizon
